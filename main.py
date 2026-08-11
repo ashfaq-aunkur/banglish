@@ -36,6 +36,7 @@ Rules:
 - Return only the corrected Bengali sentence.
 """.strip()
 
+
 def avro_convert(text: str) -> str:
     return avro.parse(text)
 
@@ -48,15 +49,12 @@ class ConvertResponse(BaseModel):
     original: str
     avro_output: str
     bangla: str
-    input_tokens: int
-    output_tokens: int
-    total_tokens: int
 
 
 def convert_to_bangla(
     original: str,
     avro_output: str,
-) -> tuple[str, dict[str, int]]:
+) -> str:
 
     user_prompt = f"""Original Banglish:
 {original}
@@ -73,34 +71,8 @@ Correct spelling only."""
         ]
     )
 
-    usage = response.usage_metadata or {}
+    return str(response.content).strip()
 
-    input_tokens = int(
-        usage.get(
-            "input_tokens",
-            response.response_metadata.get("prompt_eval_count", 0),
-        )
-    )
-
-    output_tokens = int(
-        usage.get(
-            "output_tokens",
-            response.response_metadata.get("eval_count", 0),
-        )
-    )
-
-    total_tokens = int(
-        usage.get(
-            "total_tokens",
-            input_tokens + output_tokens,
-        )
-    )
-
-    return str(response.content).strip(), {
-        "input_tokens": input_tokens,
-        "output_tokens": output_tokens,
-        "total_tokens": total_tokens,
-    }
 
 @app.get("/health")
 def health_check():
@@ -120,12 +92,17 @@ def convert(request: ConvertRequest):
     try:
         avro_output = avro_convert(text)
 
-        converted_text, usage = convert_to_bangla(
+        converted_text = convert_to_bangla(
             original=text,
             avro_output=avro_output,
         )
 
     except Exception as exc:
+        print(
+            f"[Bangla Conversion Error] "
+            f"{type(exc).__name__}: {exc}"
+        )
+
         raise HTTPException(
             status_code=502,
             detail="Bangla conversion failed",
@@ -135,7 +112,4 @@ def convert(request: ConvertRequest):
         original=text,
         avro_output=avro_output,
         bangla=converted_text,
-        input_tokens=usage["input_tokens"],
-        output_tokens=usage["output_tokens"],
-        total_tokens=usage["total_tokens"],
     )
