@@ -15,6 +15,7 @@ app = FastAPI(
 llm = ChatOllama(
     model="gemma4:12b",
     temperature=0,
+    reasoning=False,
 )
 
 SYSTEM_PROMPT = """
